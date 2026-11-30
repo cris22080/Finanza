@@ -12,7 +12,7 @@ npm start
 
 Apri <http://localhost:3000>. Il server ascolta su tutte le interfacce di rete e indica gli indirizzi raggiungibili. Gli altri dispositivi devono trovarsi su una rete che raggiunge il PC; il firewall può richiedere una regola per la porta scelta. Le password possono essere inviate solo da `localhost` in HTTP; l’accesso remoto agli account richiede HTTPS.
 
-Per usare certificati TLS direttamente nel server, imposta `TLS_CERT` e `TLS_KEY` prima di `npm start`. Se termini TLS con un reverse proxy affidabile, imposta anche `TRUST_PROXY_TLS=1` e assicurati che il proxy sostituisca `X-Forwarded-Proto` con il valore corretto. Non pubblicare il server direttamente su Internet senza HTTPS e una configurazione di rete sicura.
+Per usare certificati TLS direttamente nel server, imposta `TLS_CERT` e `TLS_KEY` oppure `TLS_PFX` (e `TLS_PFX_PASSPHRASE` se necessario) prima di `npm start`. Per un server Windows su rete locale puoi eseguire `setup-lan-https.ps1` dalla cartella del progetto: genera un certificato per `192.168.1.202`, salva il PFX in `data/https` e aggiorna `.env`. Copia il solo file `.cer` sul PC client e importalo in `Certificati attendibili` per l'utente corrente; poi riavvia Lume e apri `https://192.168.1.202:3000`. Riserva l'indirizzo IP nel router o aggiorna il certificato se cambia. Se termini TLS con un reverse proxy affidabile, imposta invece `TRUST_PROXY_TLS=1` e assicurati che il proxy sostituisca `X-Forwarded-Proto` con il valore corretto. Non pubblicare il server direttamente su Internet senza HTTPS e una configurazione di rete sicura.
 
 ## Account e simulazioni
 

@@ -136,7 +136,11 @@ async function checkServer() {
     const latency = Math.round(performance.now() - started);
     light.className = 'server-light online';
     $('#server-label').textContent = `Server online · ${latency} ms`;
-    $('#server-detail').textContent = localBrowser() ? 'Risposta ricevuta dal server locale' : `Collegato tramite ${location.hostname}`;
+    $('#server-detail').textContent = localBrowser()
+      ? 'PC locale: apri http://localhost:3000 · altri dispositivi: serve HTTPS'
+      : location.protocol === 'https:'
+        ? `Collegato in modo sicuro tramite ${location.hostname}`
+        : `Collegato tramite ${location.hostname} · per accedere serve HTTPS`;
     const quotesWereEnabled = autoQuotesEnabled;
     quoteProviderConfigured = Boolean(data.marketSearch);
     autoQuotesEnabled = Boolean(data.autoQuotes);
@@ -174,7 +178,7 @@ function showAuthentication(errorText = '') {
   $('#app-root').setAttribute('aria-hidden', 'true');
   $('#auth-overlay').hidden = false;
   if (!localBrowser() && location.protocol !== 'https:') {
-    $('#auth-security').textContent = 'Accesso da remoto disattivato su HTTP. Usa HTTPS per proteggere le credenziali.';
+    $('#auth-security').textContent = 'Se sei sul PC che ospita Lume, apri http://localhost:3000. Da un altro dispositivo va configurato HTTPS sul server.';
     $('#auth-submit').disabled = true;
   } else {
     $('#auth-security').textContent = 'Password protette con hash scrypt. Le simulazioni restano salvate sul server.';

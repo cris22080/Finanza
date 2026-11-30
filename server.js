@@ -588,7 +588,11 @@ async function handle(req, res) {
 }
 
 let server;
-if (process.env.TLS_CERT && process.env.TLS_KEY) {
+if (process.env.TLS_PFX) {
+  const options = { pfx: fs.readFileSync(process.env.TLS_PFX) };
+  if (process.env.TLS_PFX_PASSPHRASE) options.passphrase = process.env.TLS_PFX_PASSPHRASE;
+  server = https.createServer(options, handle);
+} else if (process.env.TLS_CERT && process.env.TLS_KEY) {
   server = https.createServer({ cert: fs.readFileSync(process.env.TLS_CERT), key: fs.readFileSync(process.env.TLS_KEY) }, handle);
 } else {
   server = http.createServer(handle);
