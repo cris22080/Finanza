@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0c1110" />
+    <meta name="description" content="Lume — esplora mercati, azioni, obbligazioni ed ETF con dati di mercato TradingView." />
+    <title>Lume — mercati, con chiarezza</title>
+    <link rel="preconnect" href="https://www.tradingview-widget.com" />
+    <link rel="preconnect" href="https://s3.tradingview.com" />
+    <link rel="stylesheet" href="styles.css" />
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <div class="app-shell" id="app-root" inert aria-hidden="true">
+      <aside class="sidebar" id="sidebar">
+        <a class="brand" href="#home" aria-label="Lume, pagina iniziale">
+          <span class="brand-mark"><span></span><span></span><span></span></span>
+          <span class="brand-name">lume<span>.</span></span>
+        </a>
+
+        <div class="side-label">MENU</div>
+        <nav class="main-nav" aria-label="Navigazione principale">
+          <button class="nav-item active" data-view="overview"><span class="nav-icon">◫</span>Panoramica</button>
+          <button class="nav-item" data-view="markets"><span class="nav-icon">⌁</span>Mercati</button>
+          <button class="nav-item" data-view="portfolio"><span class="nav-icon">▤</span>Portafoglio <span class="nav-count">0</span></button>
+        </nav>
+
+        <div class="side-label watch-label">LA TUA LISTA <button class="tiny-plus" id="new-watchlist" aria-label="Crea una lista">+</button></div>
+        <button class="watchlist-link" id="watchlist-link"><span class="watch-dot"></span>La mia watchlist <span class="watch-count" id="watch-count">3</span></button>
+
+        <div class="side-bottom">
+          <div class="paper-card">
+            <div class="paper-icon">✳</div>
+            <div><strong>Modalità simulazione</strong><p>Investi con denaro virtuale</p></div>
+            <span class="live-dot"></span>
+          </div>
+          <button class="profile-button" id="logout-button"><span class="avatar" id="user-avatar">?</span><span class="profile-copy"><strong id="username-display">Il mio spazio</strong><small>Esci dall’account</small></span><span class="more">↪</span></button>
+        </div>
+      </aside>
+
+      <main class="main-area">
+        <header class="topbar">
+          <button class="mobile-menu" id="mobile-menu" aria-label="Apri menu">☰</button>
+          <div class="breadcrumb"><span>Il tuo spazio</span><span class="crumb-sep">/</span><strong id="page-crumb">Panoramica</strong></div>
+          <div class="top-actions">
+            <label class="search-box"><span>⌕</span><input id="search-input" type="search" placeholder="Cerca in tutti i mercati…" autocomplete="off" /><kbd>⌘ K</kbd></label>
+            <button class="icon-button" aria-label="Notifiche"><span class="bell">♧</span><i></i></button>
+            <button class="top-avatar" aria-label="Profilo">M</button>
+          </div>
+        </header>
+
+        <div class="content" id="home">
+          <section class="greeting-row">
+            <div><p class="eyebrow"><span class="eyebrow-line"></span> <span id="today-date">OGGI</span></p><h1>Ciao, <span id="greeting-name">investitore</span><span>.</span></h1><p class="subheading">Il tuo punto di partenza per capire i mercati.</p></div>
+            <button class="date-button">◷ <span>Oggi</span><span class="chevron">⌄</span></button>
+          </section>
+
+          <section class="market-strip" aria-label="Indici di mercato">
+            <div class="strip-heading"><span class="live-dot"></span><span>IN DIRETTA</span><span class="strip-divider"></span><span>INDICI GLOBALI</span></div>
+            <div class="ticker-widget" id="ticker-tape">
+              <div class="widget-placeholder"><span class="loader"></span>Caricamento quotazioni reali…</div>
+            </div>
+            <a class="data-credit" href="https://www.tradingview.com/markets/" target="_blank" rel="noreferrer">Dati di mercato via TradingView ↗</a>
+          </section>
+
+          <section class="server-panel" aria-live="polite" aria-label="Stato del server">
+            <div class="server-status-copy"><span class="server-light checking" id="server-light"></span><div><strong id="server-label">Controllo del server…</strong><small id="server-detail">Verifica della connessione locale</small></div></div>
+            <div class="server-address-group"><span>URL DI ACCESSO</span><a id="server-address" href="#">In attesa del server</a></div>
+            <button class="server-retry" id="server-retry">↻ <span>Verifica</span></button>
+          </section>
+
+          <section class="simulation-toolbar panel" aria-label="Simulazioni virtuali">
+            <div class="simulation-picker"><span class="sim-label">SIMULAZIONE ATTIVA</span><select id="simulation-select" aria-label="Seleziona una simulazione"></select><button class="simulation-manage" id="rename-simulation" title="Rinomina simulazione" aria-label="Rinomina simulazione">✎</button></div>
+            <div class="simulation-actions"><span class="simulation-count" id="simulation-count">1 simulazione</span><button class="primary-button" id="new-simulation"><span>+</span> Nuova simulazione</button></div>
+          </section>
+
+          <section class="overview-grid">
+            <article class="panel portfolio-panel">
+              <div class="panel-top"><div><p class="panel-kicker">IL TUO PORTAFOGLIO</p><h2>Capitale e posizioni</h2></div></div>
+              <div class="balance-line"><span class="balance" id="balance-value">—</span><span class="virtual-badge"><span>✳</span> DEMO</span></div>
+              <div class="balance-note" id="balance-note">Caricamento simulazione…</div>
+              <div class="portfolio-chart" id="holdings-panel" aria-label="Posizioni della simulazione">
+                <svg viewBox="0 0 680 105" preserveAspectRatio="none" role="img" aria-label="Nessun andamento disponibile: il portafoglio è vuoto"><path class="chart-line" d="M0 76 L680 76"/></svg>
+                <div class="chart-empty-label">Il grafico prenderà forma con le tue operazioni</div>
+                <div class="holdings-list" id="holdings-list" hidden></div>
+              </div>
+                <div class="chart-axis"><span>Valore posizioni al prezzo corrente</span><span>Prezzi aggiornati automaticamente</span></div>
+              <div class="portfolio-footer"><div class="portfolio-stat"><span class="stat-icon mint">↗</span><div><small>Operazioni salvate</small><strong id="trade-count">0 <em>in questa simulazione</em></strong></div></div><button class="primary-button" id="explore-button">Esplora i mercati <span>↗</span></button></div>
+            </article>
+
+            <article class="panel movers-panel">
+              <div class="panel-top"><div><p class="panel-kicker">DA TENERE D'OCCHIO</p><h2>Mercato in breve</h2></div><button class="text-button" id="all-markets">Tutti i mercati <span>↗</span></button></div>
+              <div class="movers-tabs" role="tablist" aria-label="Categorie di mercato">
+                <button class="mover-tab selected" data-market-tab="azioni">Azioni</button>
+                <button class="mover-tab" data-market-tab="obbligazioni">Obbligazioni</button>
+                <button class="mover-tab" data-market-tab="fondi">ETF &amp; fondi</button>
+              </div>
+              <div class="movers-widget" id="market-overview">
+                <div class="widget-placeholder"><span class="loader"></span>Connessione al mercato…</div>
+              </div>
+              <p class="widget-footnote">Quotazioni fornite da TradingView. La disponibilità in tempo reale dipende dalla borsa.</p>
+            </article>
+          </section>
+
+          <section class="panel live-chart-panel" id="live-chart-section">
+            <div class="live-chart-head"><div class="chart-title-group"><p class="panel-kicker">GRAFICO DI MERCATO <span class="live-dot"></span></p><h2 id="chart-title">Enel S.p.A. <span class="chart-symbol">MIL:ENEL</span></h2><div class="selected-quote" id="selected-quote" aria-live="polite"><strong id="active-price">—</strong><span class="quote-state" id="active-price-state">Attendo quotazione</span></div></div><div class="chart-tools"><span class="market-open"><i></i> Dati di mercato</span><button class="trade-button buy" id="buy-button">Compra</button><button class="trade-button sell" id="sell-button">Vendi</button><a id="chart-link" href="https://www.tradingview.com/symbols/MIL-ENEL/" target="_blank" rel="noreferrer">Apri su TradingView ↗</a></div></div>
+            <div class="live-chart-widget" id="live-chart"><div class="widget-placeholder"><span class="loader"></span>Caricamento grafico…</div></div>
+            <div class="chart-disclaimer">Le quotazioni possono essere in tempo reale o ritardate secondo la borsa e il relativo piano dati.</div>
+          </section>
+
+          <section class="panel instruments-panel" id="instruments">
+            <div class="instruments-head">
+              <div><p class="panel-kicker">UNIVERSO DEI MERCATI</p><h2>Strumenti finanziari</h2><p class="section-description" id="market-source-note">Azioni, ETF, valute, indici e benchmark obbligazionari.</p></div>
+              <button class="filter-button" id="filter-button">☷ <span>Filtri</span></button>
+            </div>
+            <div class="instrument-controls"><div class="category-tabs" role="tablist" aria-label="Tipo di strumento"><button class="category-tab active" data-category="tutti">Tutti</button><button class="category-tab" data-category="azioni">Azioni</button><button class="category-tab" data-category="obbligazioni">Obbligazioni</button><button class="category-tab" data-category="fondi">ETF &amp; fondi</button><button class="category-tab" data-category="altri">Altri</button></div><div class="list-meta"><span id="results-count">72 strumenti</span><button class="sort-button" id="sort-button">Nome <span>↓</span></button></div></div>
+            <div class="instrument-table-wrap"><table class="instrument-table"><thead><tr><th>STRUMENTO</th><th>SIMBOLO</th><th>CATEGORIA</th><th>MERCATO</th><th></th></tr></thead><tbody id="instrument-rows"></tbody></table><div class="no-results" id="no-results" hidden>Nessuno strumento trovato. Prova un altro nome o simbolo.</div></div>
+            <div class="table-bottom"><span>Seleziona un titolo per aprire il grafico e simulare un’operazione</span><span class="external-note">Quotazioni <strong id="quote-provider-label">TradingView</strong></span></div>
+          </section>
+
+          <section class="panel history-panel"><div class="instruments-head"><div><p class="panel-kicker">REGISTRO</p><h2>Ultime operazioni</h2></div></div><div id="trade-history" class="trade-history"><p class="empty-history">Accedi e seleziona una simulazione per vedere le operazioni.</p></div></section>
+
+          <footer class="page-footer"><span>© 2026 Lume · Un modo più chiaro di guardare i mercati.</span><span>Simulazione a scopo informativo · Non è consulenza finanziaria.</span></footer>
+        </div>
+      </main>
+    </div>
+    <section class="auth-overlay" id="auth-overlay" aria-modal="true" role="dialog" aria-labelledby="auth-title">
+      <div class="auth-card"><a class="brand auth-brand" href="#"><span class="brand-mark"><span></span><span></span><span></span></span><span class="brand-name">lume<span>.</span></span></a><p class="panel-kicker">IL TUO SPAZIO FINANZIARIO</p><h1 id="auth-title">Bentornato<span>.</span></h1><p class="auth-caption">Accedi per ritrovare simulazioni, portafogli e operazioni.</p>
+        <div class="auth-tabs"><button class="auth-tab active" data-auth-mode="login">Accedi</button><button class="auth-tab" data-auth-mode="register">Crea account</button></div>
+        <form id="auth-form"><label>Nome utente<input name="username" id="auth-username" autocomplete="username" minlength="3" maxlength="32" required placeholder="Il tuo nome utente" /></label><label>Password<input name="password" id="auth-password" type="password" autocomplete="current-password" minlength="10" required placeholder="Almeno 10 caratteri" /></label><p class="auth-error" id="auth-error" role="alert"></p><button class="primary-button auth-submit" id="auth-submit" type="submit">Accedi <span>↗</span></button></form>
+        <p class="auth-security" id="auth-security">Le password sono protette e salvate in forma non leggibile.</p>
+      </div>
+    </section>
+    <dialog class="app-dialog" id="simulation-dialog"><form id="simulation-form"><button class="dialog-close" type="button" aria-label="Chiudi">×</button><p class="panel-kicker">CONTO VIRTUALE</p><h2 id="simulation-dialog-title">Nuova simulazione</h2><label>Nome<input id="simulation-name" maxlength="48" required value="Nuova simulazione" /></label><div class="dialog-row"><label>Valuta<select id="simulation-currency"><option value="EUR">EUR · Euro</option><option value="USD">USD · Dollaro</option><option value="GBP">GBP · Sterlina</option><option value="CHF">CHF · Franco svizzero</option><option value="JPY">JPY · Yen giapponese</option><option value="HKD">HKD · Dollaro di Hong Kong</option><option value="AUD">AUD · Dollaro australiano</option><option value="CNY">CNY · Yuan cinese</option></select></label><label>Capitale iniziale<input id="simulation-cash" type="number" min="100" max="1000000000" step="100" value="25000" required /></label></div><p class="dialog-error" id="simulation-error"></p><button class="primary-button" id="simulation-submit" type="submit">Crea simulazione <span>↗</span></button></form></dialog>
+    <dialog class="app-dialog" id="trade-dialog"><form id="trade-form"><button class="dialog-close" type="button" aria-label="Chiudi">×</button><p class="panel-kicker">OPERAZIONE VIRTUALE</p><h2 id="trade-title">Compra titolo</h2><div class="trade-instrument" id="trade-instrument">Enel S.p.A. · MIL:ENEL</div><div class="trade-side-tabs"><button type="button" class="trade-side active" data-side="buy">Compra</button><button type="button" class="trade-side" data-side="sell">Vendi</button></div><label>Quantità<input id="trade-quantity" type="number" min="0.000001" step="any" required placeholder="Es. 10" /></label><label>Prezzo automatico per unità (<span id="trade-currency-label">EUR</span>)<input id="trade-price" type="number" min="0.000001" step="any" required readonly aria-label="Prezzo automatico di mercato" placeholder="Aggiornamento automatico…" /></label><div class="quote-hint" id="quote-hint">Il prezzo viene recuperato automaticamente al momento dell’ordine.</div><p class="dialog-error" id="trade-error"></p><button class="primary-button" id="trade-submit" type="submit">Conferma acquisto <span>↗</span></button></form></dialog>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>

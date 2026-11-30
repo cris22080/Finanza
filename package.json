@@ -1,0 +1,12 @@
+{
+  "name": "lume-finanza",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Dashboard di simulazione dei mercati finanziari",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node server.js"
+  }
+}
