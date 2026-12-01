@@ -4,7 +4,7 @@ Dashboard privata di simulazione per azioni, ETF, valute, indici e benchmark obb
 
 ## Pubblicazione su Cloudflare
 
-La versione Cloudflare esegue sia la pagina sia le API (`/api/*`) direttamente in un Worker: non richiede un PC o server Windows acceso. Account, sessioni, portafogli, ordini e snapshot vengono salvati in D1. Se le chiavi dei provider non sono configurate, prezzi, indicatori e notizie simulati consentono comunque di usare l'app.
+La versione Cloudflare esegue sia la pagina sia le API (`/api/*`) direttamente in un Worker: non dipende da un computer acceso. Account, sessioni, portafogli, ordini e snapshot vengono salvati in D1. Se le chiavi dei provider non sono configurate, prezzi, indicatori e notizie simulati consentono comunque di usare l'app.
 
 Per collegare il database una volta sola:
 
@@ -39,7 +39,7 @@ Per provare il backend Node originale in locale, installa Node.js, apri un termi
 npm start
 ```
 
-Apri <http://localhost:3000>. Questo processo serve solo allo sviluppo locale: il sito pubblicato su Cloudflare non dipende dal PC. HTTPS locale e tunnel Windows non servono alla pubblicazione Cloudflare.
+Apri <http://localhost:3000>. Questo processo è limitato al PC e serve solo allo sviluppo locale; il sito pubblicato su Cloudflare non dipende dal PC.
 
 ## Account e simulazioni
 

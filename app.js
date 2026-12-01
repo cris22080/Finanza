@@ -137,7 +137,7 @@ async function checkServer() {
     light.className = 'server-light online';
     $('#server-label').textContent = `Server online · ${latency} ms`;
     $('#server-detail').textContent = localBrowser()
-      ? 'PC locale: apri http://localhost:3000 · altri dispositivi: serve HTTPS'
+      ? 'Ambiente di sviluppo locale: http://localhost:3000'
       : location.protocol === 'https:'
         ? `Collegato in modo sicuro tramite ${location.hostname}`
         : `Collegato tramite ${location.hostname} · per accedere serve HTTPS`;
@@ -149,7 +149,7 @@ async function checkServer() {
     $('#market-source-note').textContent = quoteProviderConfigured
       ? `Fonti attive: ${activeProviders.join(', ')}. Ricerca e quotazioni secondo i piani dei provider.`
       : 'Catalogo incluso con oltre 65 strumenti · prezzi automatici simulati; configura un provider per le quotazioni reali.';
-    const host = localBrowser() ? (data.lanAddresses?.[0] || 'localhost') : location.hostname;
+    const host = localBrowser() ? 'localhost' : location.hostname;
     const port = data.port || location.port || 3000;
     const scheme = location.protocol === 'https:' ? 'https' : 'http';
     $('#server-address').href = `${scheme}://${host}:${port}`;

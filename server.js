@@ -1,8 +1,6 @@
 const http = require('node:http');
-const https = require('node:https');
 const fs = require('node:fs');
 const path = require('node:path');
-const os = require('node:os');
 const crypto = require('node:crypto');
 const marketDataService = require('./market_data_service');
 const marketProviders = require('./market_provider_service');
@@ -23,7 +21,7 @@ function loadLocalEnvironment() {
 loadLocalEnvironment();
 
 const PORT = Number(process.env.PORT || 3000);
-const HOST = '0.0.0.0';
+const HOST = '127.0.0.1';
 const ROOT = __dirname;
 const DATA_DIR = path.join(ROOT, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'store.json');
@@ -52,22 +50,8 @@ function response(res, status, data, headers = {}) {
   res.end(JSON.stringify(data));
 }
 function message(res, status, error, extra = {}) { return response(res, status, { error, ...extra }); }
-function localAddresses() {
-  return Object.values(os.networkInterfaces()).flatMap(items => items || [])
-    .filter(item => item.family === 'IPv4' && !item.internal)
-    .map(item => item.address);
-}
 function requestIsSecure(req) {
-  return Boolean(req.socket.encrypted) || isTrustedHttpsProxy(req);
-}
-function isTrustedHttpsProxy(req) {
-  if (process.env.TRUST_PROXY_TLS !== '1' || req.headers['x-forwarded-proto'] !== 'https') return false;
-  const expected = process.env.TRUST_PROXY_SECRET || '';
-  const supplied = req.headers['x-lume-proxy-secret'] || '';
-  if (!expected || !supplied) return false;
-  const expectedBytes = Buffer.from(expected);
-  const suppliedBytes = Buffer.from(supplied);
-  return expectedBytes.length === suppliedBytes.length && crypto.timingSafeEqual(expectedBytes, suppliedBytes);
+  return Boolean(req.socket.encrypted);
 }
 function isLoopback(req) {
   return /^(::1|::ffff:127\.|127\.)/.test(req.socket.remoteAddress || '');
@@ -287,7 +271,7 @@ async function refreshSimulationQuotes(simulation) {
 
 async function handleApi(req, res, pathname, requestUrl) {
   if (pathname === '/api/health' && req.method === 'GET') {
-    return response(res, 200, { status: 'ok', service: 'lume', time: new Date().toISOString(), uptimeSeconds: Math.floor((Date.now() - startedAt) / 1000), port: PORT, lanAddresses: localAddresses(), authentication: 'enabled', marketSearch: marketProviders.hasProvider(), autoQuotes: true, providers: marketProviders.providerStatus() });
+    return response(res, 200, { status: 'ok', service: 'lume', time: new Date().toISOString(), uptimeSeconds: Math.floor((Date.now() - startedAt) / 1000), port: PORT, authentication: 'enabled', marketSearch: marketProviders.hasProvider(), autoQuotes: true, providers: marketProviders.providerStatus() });
   }
 
   if (pathname === '/api/markets/search' && req.method === 'GET') {
@@ -597,22 +581,9 @@ async function handle(req, res) {
   });
 }
 
-let server;
-if (process.env.TLS_PFX) {
-  const options = { pfx: fs.readFileSync(process.env.TLS_PFX) };
-  if (process.env.TLS_PFX_PASSPHRASE) options.passphrase = process.env.TLS_PFX_PASSPHRASE;
-  server = https.createServer(options, handle);
-} else if (process.env.TLS_CERT && process.env.TLS_KEY) {
-  server = https.createServer({ cert: fs.readFileSync(process.env.TLS_CERT), key: fs.readFileSync(process.env.TLS_KEY) }, handle);
-} else {
-  server = http.createServer(handle);
-}
-
+const server = http.createServer(handle);
 server.listen(PORT, HOST, () => {
-  const scheme = server instanceof https.Server ? 'https' : 'http';
-  console.log(`Lume avviato: ${scheme}://localhost:${PORT}`);
-  for (const address of localAddresses()) console.log(`Accesso dalla rete: ${scheme}://${address}:${PORT}`);
-  if (scheme === 'http') console.log('Autenticazione remota disabilitata finché non configuri TLS.');
+  console.log(`Lume avviato in locale: http://localhost:${PORT}`);
   const ingestMarketSnapshot = async () => {
     try {
       const market = await marketDataService.collectMarketData({ force: true });
