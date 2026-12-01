@@ -463,7 +463,103 @@ function renderSimulation() {
   $('#holdings-panel').classList.toggle('has-holdings', hasHoldings);
   $('#holdings-panel').querySelector('svg').hidden = hasHoldings;
   $('#holdings-panel').querySelector('.chart-empty-label').hidden = hasHoldings;
+  $('.nav-count').textContent = currentSimulation.holdings.length;
+  renderPortfolioBreakdown();
   renderTradeHistory();
+}
+
+function renderPortfolioBreakdown() {
+  if (!currentSimulation) return;
+  const currency = currentSimulation.currency;
+  const positions = currentSimulation.holdings.map((item, index) => {
+    const averagePrice = Number(item.averagePrice) || 0;
+    const currentPrice = Number(item.currentPrice) > 0 ? Number(item.currentPrice) : averagePrice;
+    const quantity = Number(item.quantity) || 0;
+    const invested = quantity * averagePrice;
+    const marketValue = quantity * currentPrice;
+    const pnl = marketValue - invested;
+    const changePercent = invested > 0 ? pnl / invested * 100 : 0;
+    return { item, index, averagePrice, currentPrice, quantity, invested, marketValue, pnl, changePercent };
+  });
+  const cash = Math.max(0, Number(currentSimulation.cash) || 0);
+  const positionsValue = positions.reduce((sum, position) => sum + position.marketValue, 0);
+  const total = cash + positionsValue;
+  $('#portfolio-management-total').textContent = numberFormat(total, currency);
+  $('#allocation-total').textContent = numberFormat(total, currency);
+
+  const colors = ['#b9e889', '#6dd3b2', '#8ba7ff', '#d2a7f4', '#f0b879', '#ed8b88', '#74c8e8', '#d7df79', '#9d9be8', '#e7a3c4'];
+  const segments = [];
+  const allocations = [{ name: 'Liquidità', value: cash, color: '#607064' }, ...positions.map(position => ({ name: position.item.name, value: position.marketValue, color: colors[position.index % colors.length] }))].filter(item => item.value > 0);
+  let cursor = 0;
+  for (const allocation of allocations) {
+    const share = total > 0 ? allocation.value / total * 100 : 0;
+    const end = cursor + share;
+    segments.push(`${allocation.color} ${cursor}% ${end}%`);
+    allocation.share = share;
+    cursor = end;
+  }
+  const pie = $('#allocation-pie');
+  pie.style.background = segments.length ? `conic-gradient(${segments.join(', ')})` : '#26312a';
+  pie.setAttribute('aria-label', allocations.map(item => `${item.name}: ${item.share.toFixed(1)}%`).join(', ') || 'Portafoglio vuoto');
+  $('#allocation-legend').replaceChildren(...allocations.map(allocation => {
+    const row = document.createElement('div');
+    row.className = 'allocation-legend-row';
+    const label = document.createElement('span');
+    label.className = 'allocation-legend-label';
+    const swatch = document.createElement('i');
+    swatch.style.backgroundColor = allocation.color;
+    const name = document.createElement('span');
+    name.textContent = allocation.name;
+    label.append(swatch, name);
+    const amount = document.createElement('strong');
+    amount.textContent = `${numberFormat(allocation.value, currency)} · ${allocation.share.toLocaleString('it-IT', { maximumFractionDigits: 1 })}%`;
+    row.append(label, amount);
+    return row;
+  }));
+
+  const table = $('#portfolio-positions');
+  table.replaceChildren(...positions.map(position => {
+    const { item, averagePrice, currentPrice, quantity, invested, marketValue, pnl, changePercent } = position;
+    const row = document.createElement('tr');
+    const identity = document.createElement('td');
+    identity.className = 'portfolio-position-name';
+    const name = document.createElement('strong');
+    name.textContent = item.name;
+    const symbol = document.createElement('small');
+    symbol.textContent = item.symbol;
+    identity.append(name, symbol);
+    row.append(identity);
+    const cells = [new Intl.NumberFormat('it-IT', { maximumFractionDigits: 6 }).format(quantity), numberFormat(averagePrice, item.currency, 4)];
+    for (const value of cells) {
+      const cell = document.createElement('td');
+      cell.textContent = value;
+      row.append(cell);
+    }
+    const currentPriceCell = document.createElement('td');
+    currentPriceCell.className = 'portfolio-current-price';
+    const currentPriceLabel = document.createElement('strong');
+    currentPriceLabel.textContent = numberFormat(currentPrice, item.currency, 4);
+    const quoteSource = document.createElement('small');
+    const updatedAt = item.currentPriceUpdatedAt ? new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' }).format(new Date(item.currentPriceUpdatedAt)) : null;
+    quoteSource.textContent = `${item.currentPriceSource || 'prezzo di carico'}${updatedAt ? ` · ${updatedAt}` : ''}`;
+    currentPriceCell.append(currentPriceLabel, quoteSource);
+    row.append(currentPriceCell);
+    for (const value of [numberFormat(invested, currency), numberFormat(marketValue, currency)]) {
+      const cell = document.createElement('td');
+      cell.textContent = value;
+      row.append(cell);
+    }
+    const change = document.createElement('td');
+    change.className = `portfolio-change ${pnl >= 0 ? 'positive' : 'negative'}`;
+    const changeAmount = document.createElement('strong');
+    changeAmount.textContent = `${pnl >= 0 ? '+' : ''}${numberFormat(pnl, currency)}`;
+    const changeRatio = document.createElement('small');
+    changeRatio.textContent = `${changePercent >= 0 ? '+' : ''}${changePercent.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+    change.append(changeAmount, changeRatio);
+    row.append(change);
+    return row;
+  }));
+  $('#portfolio-empty').hidden = positions.length > 0;
 }
 
 function renderTradeHistory() {
@@ -681,7 +777,7 @@ document.querySelectorAll('.nav-item').forEach(button => button.addEventListener
   $('#page-crumb').textContent = button.textContent.trim();
   if (view === 'overview') window.scrollTo({ top: 0, behavior: 'smooth' });
   else if (view === 'markets') $('#instruments').scrollIntoView({ behavior: 'smooth' });
-  else $('#trade-history').scrollIntoView({ behavior: 'smooth' });
+  else $('#portfolio-management').scrollIntoView({ behavior: 'smooth' });
   if (innerWidth <= 760) $('#sidebar').classList.remove('open');
 }));
 $('#mobile-menu').addEventListener('click', () => $('#sidebar').classList.toggle('open'));

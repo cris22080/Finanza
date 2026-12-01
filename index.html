@@ -103,6 +103,26 @@
             </article>
           </section>
 
+          <section class="portfolio-management panel" id="portfolio-management">
+            <div class="portfolio-management-head">
+              <div><p class="panel-kicker">DETTAGLIO PATRIMONIO</p><h2>Composizione del portafoglio</h2><p class="section-description">Valore aggiornato, costo d’acquisto e rendimento delle posizioni aperte.</p></div>
+              <div class="portfolio-total"><small>Patrimonio totale</small><strong id="portfolio-management-total">—</strong></div>
+            </div>
+            <div class="portfolio-management-grid">
+              <article class="allocation-card" aria-label="Ripartizione del portafoglio">
+                <div class="allocation-chart-wrap"><div class="allocation-pie" id="allocation-pie" role="img" aria-label="Ripartizione del portafoglio"></div><div class="allocation-center"><small>Totale</small><strong id="allocation-total">—</strong></div></div>
+                <div class="allocation-legend" id="allocation-legend"></div>
+              </article>
+              <div class="portfolio-detail-wrap">
+                <table class="portfolio-detail-table">
+                  <thead><tr><th>POSIZIONE</th><th>QUANTITÀ</th><th>PREZZO MEDIO ACQUISTO</th><th>PREZZO ATTUALE</th><th>COSTO D'ACQUISTO</th><th>VALORE ATTUALE</th><th>VARIAZIONE</th></tr></thead>
+                  <tbody id="portfolio-positions"></tbody>
+                </table>
+                <p class="portfolio-empty" id="portfolio-empty" hidden>Non hai ancora posizioni aperte. La liquidità costituisce il 100% del portafoglio.</p>
+              </div>
+            </div>
+          </section>
+
           <section class="panel live-chart-panel" id="live-chart-section">
             <div class="live-chart-head"><div class="chart-title-group"><p class="panel-kicker">GRAFICO DI MERCATO <span class="live-dot"></span></p><h2 id="chart-title">Enel S.p.A. <span class="chart-symbol">MIL:ENEL</span></h2><div class="selected-quote" id="selected-quote" aria-live="polite"><strong id="active-price">—</strong><span class="quote-state" id="active-price-state">Attendo quotazione</span></div></div><div class="chart-tools"><span class="market-open"><i></i> Dati di mercato</span><button class="trade-button buy" id="buy-button">Compra</button><button class="trade-button sell" id="sell-button">Vendi</button><a id="chart-link" href="https://www.tradingview.com/symbols/MIL-ENEL/" target="_blank" rel="noreferrer">Apri su TradingView ↗</a></div></div>
             <div class="live-chart-widget" id="live-chart"><div class="widget-placeholder"><span class="loader"></span>Caricamento grafico…</div></div>
