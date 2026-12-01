@@ -58,7 +58,16 @@ function localAddresses() {
     .map(item => item.address);
 }
 function requestIsSecure(req) {
-  return Boolean(req.socket.encrypted) || (process.env.TRUST_PROXY_TLS === '1' && req.headers['x-forwarded-proto'] === 'https');
+  return Boolean(req.socket.encrypted) || isTrustedHttpsProxy(req);
+}
+function isTrustedHttpsProxy(req) {
+  if (process.env.TRUST_PROXY_TLS !== '1' || req.headers['x-forwarded-proto'] !== 'https') return false;
+  const expected = process.env.TRUST_PROXY_SECRET || '';
+  const supplied = req.headers['x-lume-proxy-secret'] || '';
+  if (!expected || !supplied) return false;
+  const expectedBytes = Buffer.from(expected);
+  const suppliedBytes = Buffer.from(supplied);
+  return expectedBytes.length === suppliedBytes.length && crypto.timingSafeEqual(expectedBytes, suppliedBytes);
 }
 function isLoopback(req) {
   return /^(::1|::ffff:127\.|127\.)/.test(req.socket.remoteAddress || '');
@@ -88,7 +97,8 @@ function secureAccountRoute(req, res) {
   const origin = req.headers.origin;
   if (origin) {
     try {
-      if (new URL(origin).host !== req.headers.host) { message(res, 403, 'Origine non consentita.'); return false; }
+      const requestHost = isTrustedHttpsProxy(req) ? (req.headers['x-forwarded-host'] || req.headers.host) : req.headers.host;
+      if (new URL(origin).host !== requestHost) { message(res, 403, 'Origine non consentita.'); return false; }
     } catch { message(res, 403, 'Origine non valida.'); return false; }
   } else if (['POST', 'PATCH', 'DELETE'].includes(req.method)) {
     message(res, 403, 'Richiesta senza origine verificabile.'); return false;
