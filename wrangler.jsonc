@@ -10,6 +10,7 @@
     {
       "binding": "DB",
       "database_name": "finanza-db",
+      // Sostituisci il segnaposto con l'ID UUID della D1 nel dashboard Cloudflare.
       "database_id": "PASTE_DATABASE_ID_HERE",
       "migrations_dir": "migrations"
     }

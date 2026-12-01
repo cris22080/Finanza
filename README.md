@@ -12,7 +12,15 @@ Per collegare il database una volta sola:
 npx wrangler d1 create finanza-db
 ```
 
-Copia il `database_id` restituito dal comando nel campo omonimo di `wrangler.jsonc`, sostituendo `PASTE_DATABASE_ID_HERE`. Poi applica lo schema e pubblica il Worker:
+Copia il `database_id` restituito dal comando nel campo omonimo di `wrangler.jsonc`, sostituendo `PASTE_DATABASE_ID_HERE`. Se `finanza-db` esiste già, leggi il suo ID UUID da Cloudflare Dashboard → **Storage & databases → D1 → finanza-db**, oppure con `npx wrangler d1 list`. Il nome `finanza-db` da solo non basta: l'errore `10021` indica che l'ID nel file è ancora il segnaposto o non corrisponde a un database del tuo account.
+
+Nel progetto Git collegato a Cloudflare, imposta il **Deploy command** in Workers Builds così, per applicare prima le tabelle e poi pubblicare il codice ad ogni deploy:
+
+```sh
+npx wrangler d1 migrations apply finanza-db --remote && npx wrangler deploy
+```
+
+Oppure, da terminale, dopo aver aggiornato l'ID puoi applicare lo schema e pubblicare il Worker:
 
 ```powershell
 npx wrangler d1 migrations apply finanza-db --remote
