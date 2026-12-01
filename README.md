@@ -6,13 +6,7 @@ Dashboard privata di simulazione per azioni, ETF, valute, indici e benchmark obb
 
 La versione Cloudflare esegue sia la pagina sia le API (`/api/*`) direttamente in un Worker: non dipende da un computer acceso. Account, sessioni, portafogli, ordini e snapshot vengono salvati in D1. Se le chiavi dei provider non sono configurate, prezzi, indicatori e notizie simulati consentono comunque di usare l'app.
 
-Per collegare il database una volta sola:
-
-```powershell
-npx wrangler d1 create finanza-db
-```
-
-Copia il `database_id` restituito dal comando nel campo omonimo di `wrangler.jsonc`, sostituendo `PASTE_DATABASE_ID_HERE`. Se `finanza-db` esiste già, leggi il suo ID UUID da Cloudflare Dashboard → **Storage & databases → D1 → finanza-db**, oppure con `npx wrangler d1 list`. Il nome `finanza-db` da solo non basta: l'errore `10021` indica che l'ID nel file è ancora il segnaposto o non corrisponde a un database del tuo account.
+Il database D1 `finanza-db` è associato in `wrangler.jsonc`: `database_name` contiene il nome leggibile e `database_id` il suo UUID. Se crei un nuovo database Cloudflare, aggiorna entrambi i campi con i valori restituiti da `npx wrangler d1 create` (o da `npx wrangler d1 list`). Il nome e l'UUID sono campi distinti: un errore `10021` indica che `database_id` manca o non corrisponde a una D1 del tuo account.
 
 Nel progetto Git collegato a Cloudflare, imposta il **Deploy command** in Workers Builds così, per applicare prima le tabelle e poi pubblicare il codice ad ogni deploy:
 

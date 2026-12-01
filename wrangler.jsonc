@@ -9,9 +9,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "b30818cb-429a-4ad4-9fa7-9f4ea30c3922",
-      // Sostituisci il segnaposto con l'ID UUID della D1 nel dashboard Cloudflare.
-      "database_id": "PASTE_DATABASE_ID_HERE",
+      "database_name": "finanza-db",
+      "database_id": "b30818cb-429a-4ad4-9fa7-9f4ea30c3922",
       "migrations_dir": "migrations"
     }
   ],
