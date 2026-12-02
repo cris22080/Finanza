@@ -14,6 +14,7 @@
   <body>
     <div class="app-shell" id="app-root" inert aria-hidden="true">
       <aside class="sidebar" id="sidebar">
+        <button class="sidebar-close" id="sidebar-close" type="button" aria-label="Chiudi menu">×</button>
         <a class="brand" href="#home" aria-label="Lume, pagina iniziale">
           <span class="brand-mark"><span></span><span></span><span></span></span>
           <span class="brand-name">lume<span>.</span></span>
@@ -38,10 +39,11 @@
           <button class="profile-button" id="logout-button"><span class="avatar" id="user-avatar">?</span><span class="profile-copy"><strong id="username-display">Il mio spazio</strong><small>Esci dall’account</small></span><span class="more">↪</span></button>
         </div>
       </aside>
+      <button class="sidebar-backdrop" id="sidebar-backdrop" type="button" aria-label="Chiudi menu" hidden></button>
 
       <main class="main-area">
         <header class="topbar">
-          <button class="mobile-menu" id="mobile-menu" aria-label="Apri menu">☰</button>
+          <button class="mobile-menu" id="mobile-menu" type="button" aria-label="Apri menu" aria-controls="sidebar" aria-expanded="false">☰</button>
           <div class="breadcrumb"><span>Il tuo spazio</span><span class="crumb-sep">/</span><strong id="page-crumb">Panoramica</strong></div>
           <div class="top-actions">
             <label class="search-box"><span>⌕</span><input id="search-input" type="search" placeholder="Cerca in tutti i mercati…" autocomplete="off" /><kbd>⌘ K</kbd></label>

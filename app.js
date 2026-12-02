@@ -281,9 +281,16 @@ async function loadMarkets(query = '') {
     const data = await api(`/api/markets/search?q=${encodeURIComponent(query)}`);
     searchResults = data.results.map(item => ({ ...item, displaySymbol: item.displaySymbol || (item.exchange ? `${item.exchange}:${item.symbol}` : item.symbol) }));
     if (!query && data.source) {
-      $('#market-source-note').textContent = data.source === 'Catalogo locale'
+      const sourceNote = data.source === 'Catalogo locale'
         ? `Catalogo locale: ${searchResults.length} strumenti.`
         : `Catalogo ampliato con ${data.source}: ${searchResults.length} strumenti caricati.`;
+      const providerNotes = (data.diagnostics || []).map(provider => {
+        const status = provider.configured ? provider.status : 'chiave non configurata su Cloudflare';
+        return `${provider.name}: ${status}${provider.added ? ` (+${provider.added})` : ''}`;
+      });
+      const note = $('#market-source-note');
+      note.textContent = providerNotes.length ? `${sourceNote} ${providerNotes.join(' · ')}` : sourceNote;
+      note.title = providerNotes.join('\n');
     }
     renderInstruments();
   } catch (error) { showToast(error.message); }
@@ -782,14 +789,23 @@ document.querySelectorAll('.nav-item').forEach(button => button.addEventListener
   if (view === 'overview') window.scrollTo({ top: 0, behavior: 'smooth' });
   else if (view === 'markets') $('#instruments').scrollIntoView({ behavior: 'smooth' });
   else $('#portfolio-management').scrollIntoView({ behavior: 'smooth' });
-  if (innerWidth <= 760) $('#sidebar').classList.remove('open');
+  if (innerWidth <= 760) setMobileSidebar(false);
 }));
-$('#mobile-menu').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
+function setMobileSidebar(open) {
+  $('#sidebar').classList.toggle('open', open);
+  $('#sidebar-backdrop').hidden = !open;
+  $('#mobile-menu').setAttribute('aria-expanded', String(open));
+  $('#mobile-menu').setAttribute('aria-label', open ? 'Menu aperto' : 'Apri menu');
+}
+$('#mobile-menu').addEventListener('click', () => setMobileSidebar(!$('#sidebar').classList.contains('open')));
+$('#sidebar-close').addEventListener('click', () => setMobileSidebar(false));
+$('#sidebar-backdrop').addEventListener('click', () => setMobileSidebar(false));
 $('#server-retry').addEventListener('click', checkServer);
 document.addEventListener('keydown', event => {
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); $('#search-input').focus(); }
-  if (event.key === 'Escape') $('#sidebar').classList.remove('open');
+  if (event.key === 'Escape') setMobileSidebar(false);
 });
+window.addEventListener('resize', () => { if (innerWidth > 760) setMobileSidebar(false); });
 
 renderToday();
 renderTickerTape();
