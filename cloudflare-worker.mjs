@@ -24,7 +24,7 @@ const wait = ms => new Promise(resolve=>setTimeout(resolve,ms));
 export default {
   async fetch(request,env,ctx){
     const url=new URL(request.url);
-    if(!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
+    if(!url.pathname.startsWith('/api/')) return new Response('Risorsa non trovata.',{status:404,headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'}});
     try { return await route(request,url,env); }
     catch(e){ if(e instanceof ApiError) return errorResponse(e.status,e.message); console.error('Lume Worker API:',e?.message||e); return errorResponse(500,'Errore interno del servizio.'); }
   },
