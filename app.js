@@ -79,7 +79,7 @@ const marketGroups = {
   obbligazioni: [{ s: 'TVC:IT10Y', d: 'Rendimento BTP 10 anni' }, { s: 'TVC:DE10Y', d: 'Rendimento Bund 10 anni' }, { s: 'EUREX:FGBL1!', d: 'Future Euro-Bund' }, { s: 'EUREX:FBTP1!', d: 'Future Euro-BTP' }],
   fondi: [{ s: 'MIL:VWCE', d: 'Vanguard FTSE All-World' }, { s: 'MIL:CSSPX', d: 'iShares Core S&P 500' }, { s: 'MIL:VUSA', d: 'Vanguard S&P 500' }, { s: 'MIL:SWDA', d: 'iShares Core MSCI World' }],
 };
-const categoryLabels = { azioni: 'Azioni', obbligazioni: 'Obbligazioni', fondi: 'ETF & fondi' };
+const categoryLabels = { azioni: 'Azioni', obbligazioni: 'Obbligazioni', fondi: 'ETF & fondi', indici: 'Indici', cripto: 'Cripto', altri: 'Altri' };
 const $ = selector => document.querySelector(selector);
 let activeCategory = 'tutti';
 let activeMarketTab = 'azioni';
@@ -144,11 +144,14 @@ async function checkServer() {
     const quotesWereEnabled = autoQuotesEnabled;
     quoteProviderConfigured = Boolean(data.marketSearch);
     autoQuotesEnabled = Boolean(data.autoQuotes);
-    const activeProviders = (data.providers || []).filter(provider => provider.configured).map(provider => provider.name);
-    $('#quote-provider-label').textContent = activeProviders.length ? `${activeProviders.join(' · ')} + TradingView` : 'Prezzi simulati + TradingView';
+    const providers = data.providers || [];
+    const primaryProvider = providers.find(provider => provider.role === 'primaria') || providers.find(provider => provider.configured);
+    const fallbackProviders = providers.filter(provider => provider.configured && provider.role?.startsWith('fallback')).map(provider => provider.name);
+    const primaryName = primaryProvider?.name || 'Feed di mercato';
+    $('#quote-provider-label').textContent = `${primaryName}${fallbackProviders.length ? ` · backup ${fallbackProviders.join(', ')}` : ''} + TradingView`;
     $('#market-source-note').textContent = quoteProviderConfigured
-      ? `Fonti attive: ${activeProviders.join(', ')}. Ricerca e quotazioni secondo i piani dei provider.`
-      : 'Catalogo incluso con oltre 65 strumenti · prezzi automatici simulati; configura un provider per le quotazioni reali.';
+      ? `Fonte principale: ${primaryName}. Le API configurate si usano solo se Yahoo Finance non è disponibile.`
+      : 'Catalogo incluso · attendo una quotazione di mercato disponibile.';
     const host = localBrowser() ? 'localhost' : location.hostname;
     const port = data.port || location.port || 3000;
     const scheme = location.protocol === 'https:' ? 'https' : 'http';
@@ -194,6 +197,8 @@ function numberFormat(value, currency, maximumFractionDigits = 2) {
 
 function categoryFor(item) {
   const type = `${item.type || ''} ${item.category || ''}`.toLowerCase();
+  if (/index|indice/.test(type)) return 'indici';
+  if (/crypto|cryptocurrency/.test(type)) return 'cripto';
   if (/bond|fixed income|yield|treasury/.test(type)) return 'obbligazioni';
   if (/etf|fund|mutual/.test(type)) return 'fondi';
   if (/equity|stock|common/.test(type)) return 'azioni';
@@ -273,7 +278,7 @@ function cell(content, className = '') {
 }
 
 function categoryLabel(category) {
-  return ({ azioni: 'Azione', obbligazioni: 'Obbligazione', fondi: 'ETF / fondo', altri: 'Altro' })[category] || 'Altro';
+  return ({ azioni: 'Azione', obbligazioni: 'Obbligazione', fondi: 'ETF / fondo', indici: 'Indice', cripto: 'Cripto', altri: 'Altro' })[category] || 'Altro';
 }
 
 async function loadMarkets(query = '') {
