@@ -81,11 +81,21 @@ body{font-size:16px;line-height:1.5}
 .allocation-legend-label>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .allocation-legend-row strong{font-size:10px;font-weight:500;color:#d1dbd1;white-space:nowrap}
 .portfolio-detail-wrap{min-width:0;overflow-x:auto;border:1px solid #26322b;border-radius:8px;background:#0f1512}
-.portfolio-detail-table{width:100%;min-width:840px;border-collapse:collapse;text-align:right}
+.portfolio-detail-table{width:100%;min-width:1040px;table-layout:fixed;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums lining-nums}
 .portfolio-detail-table th{padding:12px 10px;border-bottom:1px solid #29342d;color:#758279;font-size:9px;letter-spacing:.35px;font-weight:600;white-space:nowrap}
 .portfolio-detail-table td{padding:12px 10px;border-bottom:1px solid #202a24;color:#c5cec5;font-size:11px;white-space:nowrap}
 .portfolio-detail-table tbody tr:last-child td{border-bottom:0}
 .portfolio-detail-table th:first-child,.portfolio-detail-table td:first-child{text-align:left}
+.portfolio-detail-table th:first-child,.portfolio-detail-table td:first-child{width:17%;text-align:left}
+.portfolio-detail-table th:nth-child(2),.portfolio-detail-table td:nth-child(2){width:9%}
+.portfolio-detail-table th:nth-child(3),.portfolio-detail-table td:nth-child(3){width:15%}
+.portfolio-detail-table th:nth-child(4),.portfolio-detail-table td:nth-child(4){width:15%}
+.portfolio-detail-table th:nth-child(5),.portfolio-detail-table td:nth-child(5){width:15%}
+.portfolio-detail-table th:nth-child(6),.portfolio-detail-table td:nth-child(6){width:15%}
+.portfolio-detail-table th:nth-child(7),.portfolio-detail-table td:nth-child(7){width:14%}
+.portfolio-detail-table td:not(:first-child),.portfolio-detail-table th:not(:first-child){text-align:right}
+.portfolio-detail-table td{font-variant-numeric:tabular-nums lining-nums}
+
 .portfolio-position-name{display:grid;gap:3px;min-width:150px}
 .portfolio-position-name strong{font-size:12px;color:#e1e9e0;font-weight:600}
 .portfolio-position-name small{font-size:10px;color:#819087}

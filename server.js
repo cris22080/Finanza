@@ -230,17 +230,17 @@ function simulatedQuote(symbol, currency) {
 const simulatedCurrencyToEur = { EUR: 1, USD: 0.92, GBP: 1.17, CHF: 1.05, JPY: 0.0061, HKD: 0.118, AUD: 0.6, CNY: 0.128 };
 async function getCurrencyRate(fromCurrency, toCurrency) {
   if (fromCurrency === toCurrency) return { rate: 1, source: null };
-  try {
-    const fx = await marketProviders.getFxRate(fromCurrency, toCurrency);
-    if (fx?.rate > 0) return { rate: fx.rate, source: `cambio ${fx.source}` };
-  } catch { /* Il cambio simulato mantiene disponibile il conto virtuale. */ }
-  const rate = simulatedCurrencyToEur[fromCurrency] / simulatedCurrencyToEur[toCurrency];
-  if (!Number.isFinite(rate) || rate <= 0) throw new Error('Cambio valuta non disponibile.');
-  return { rate, source: 'cambio simulato' };
+  const fx = await marketProviders.getFxRate(fromCurrency, toCurrency);
+  if (!Number.isFinite(Number(fx?.rate)) || Number(fx.rate) <= 0) {
+    throw new Error(`Cambio ${fromCurrency}/${toCurrency} non disponibile da un provider.`);
+  }
+  return { rate: Number(fx.rate), source: `cambio ${fx.source}` };
 }
 async function getMarketQuote(symbol, exchange, currency, targetCurrency = currency) {
-  let quote = await marketProviders.getQuote(symbol, exchange, currency);
-  quote ||= simulatedQuote(symbol, currency);
+  const quote = await marketProviders.getQuote(symbol, exchange, currency);
+  if (!quote || !Number.isFinite(Number(quote.price)) || Number(quote.price) <= 0) {
+    throw new Error(`Quotazione reale non disponibile per ${symbol}.`);
+  }
   if (currency === targetCurrency) return quote;
   const fx = await getCurrencyRate(currency, targetCurrency);
   return { ...quote, nativePrice: quote.price, nativeCurrency: currency, price: Number((quote.price * fx.rate).toFixed(4)), currency: targetCurrency, source: `${quote.source} · ${fx.source}` };
@@ -251,20 +251,23 @@ async function refreshSimulationQuotes(simulation) {
   if (!simulation.holdings?.length) return false;
   let changed = false;
   for (const holding of simulation.holdings) {
-    const [exchangeFromSymbol, tickerFromSymbol] = String(holding.symbol || '').split(':');
-    const known = starterMarkets.find(item => item[2].toUpperCase() === String(holding.providerSymbol || tickerFromSymbol || holding.symbol).toUpperCase());
-    const providerSymbol = holding.providerSymbol || tickerFromSymbol || holding.symbol;
-    const exchange = holding.exchange || (tickerFromSymbol ? exchangeFromSymbol : known?.[3]) || '';
-    const nativeCurrency = holding.nativeCurrency || known?.[5] || holding.currency || simulation.currency;
-    const quote = await getMarketQuote(providerSymbol, exchange, nativeCurrency, simulation.currency);
-    if (!Number.isFinite(quote.price) || quote.price <= 0) continue;
-    holding.providerSymbol = providerSymbol;
-    holding.exchange = exchange;
-    holding.nativeCurrency = nativeCurrency;
-    holding.currentPrice = quote.price;
-    holding.currentPriceSource = quote.source;
-    holding.currentPriceUpdatedAt = quote.timestamp;
-    changed = true;
+    try {
+      const [exchangeFromSymbol, tickerFromSymbol] = String(holding.symbol || '').split(':');
+      const known = starterMarkets.find(item => item[2].toUpperCase() === String(holding.providerSymbol || tickerFromSymbol || holding.symbol).toUpperCase());
+      const providerSymbol = holding.providerSymbol || tickerFromSymbol || holding.symbol;
+      const exchange = holding.exchange || (tickerFromSymbol ? exchangeFromSymbol : known?.[3]) || '';
+      const nativeCurrency = holding.nativeCurrency || known?.[5] || holding.currency || simulation.currency;
+      const quote = await getMarketQuote(providerSymbol, exchange, nativeCurrency, simulation.currency);
+      holding.providerSymbol = providerSymbol;
+      holding.exchange = exchange;
+      holding.nativeCurrency = nativeCurrency;
+      holding.currentPrice = quote.price;
+      holding.currentPriceSource = quote.source;
+      holding.currentPriceUpdatedAt = quote.timestamp;
+      changed = true;
+    } catch {
+      // Mantiene l'ultima quotazione valida per questa posizione e aggiorna le altre.
+    }
   }
   return changed;
 }
