@@ -423,11 +423,13 @@ function renderSimulation() {
   if (!currentSimulation) return;
   $('#simulation-select').value = currentSimulation.id;
   const currency = currentSimulation.currency;
-  const positionValue = currentSimulation.holdings.reduce((sum, item) => sum + item.quantity * (Number(item.currentPrice) > 0 ? item.currentPrice : item.averagePrice), 0);
-  const unrealizedPnl = currentSimulation.holdings.reduce((sum, item) => sum + item.quantity * ((Number(item.currentPrice) > 0 ? item.currentPrice : item.averagePrice) - item.averagePrice), 0);
+  const pricedHoldings = currentSimulation.holdings.filter(item => Number(item.currentPrice) > 0);
+  const unavailableQuotes = currentSimulation.holdings.length - pricedHoldings.length;
+  const positionValue = pricedHoldings.reduce((sum, item) => sum + item.quantity * item.currentPrice, 0);
+  const unrealizedPnl = pricedHoldings.reduce((sum, item) => sum + item.quantity * (item.currentPrice - item.averagePrice), 0);
   const capital = currentSimulation.cash + positionValue;
   $('#balance-value').textContent = numberFormat(capital, currency);
-  $('#balance-note').textContent = `${numberFormat(currentSimulation.cash, currency)} liquidità · posizioni ${numberFormat(positionValue, currency)} · P/L non realizzato ${unrealizedPnl >= 0 ? '+' : ''}${numberFormat(unrealizedPnl, currency)}`;
+  $('#balance-note').textContent = `${numberFormat(currentSimulation.cash, currency)} liquidità · posizioni quotate ${numberFormat(positionValue, currency)} · P/L ${unrealizedPnl >= 0 ? '+' : ''}${numberFormat(unrealizedPnl, currency)}${unavailableQuotes ? ` · ${unavailableQuotes} quotazioni non disponibili: totale parziale` : ''}`;
   $('#trade-count').innerHTML = `${currentSimulation.trades.length} <em>in questa simulazione</em>`;
   const holdings = $('#holdings-list');
   holdings.replaceChildren(...currentSimulation.holdings.map(item => {
@@ -439,16 +441,17 @@ function renderSimulation() {
     symbol.textContent = item.symbol;
     const quantity = document.createElement('span');
     quantity.textContent = `${new Intl.NumberFormat('it-IT', { maximumFractionDigits: 6 }).format(item.quantity)} unità`;
-    const marketPrice = Number(item.currentPrice) > 0 ? item.currentPrice : item.averagePrice;
+    const hasMarketPrice = Number(item.currentPrice) > 0;
+    const marketPrice = hasMarketPrice ? Number(item.currentPrice) : null;
     const price = document.createElement('span');
-    price.textContent = `Mercato ${numberFormat(marketPrice, item.currency)}`;
+    price.textContent = `Mercato ${hasMarketPrice ? numberFormat(marketPrice, item.currency) : 'non disponibile'}`;
     const value = document.createElement('span');
-    value.textContent = `Valore ${numberFormat(item.quantity * marketPrice, item.currency)} · costo medio ${numberFormat(item.averagePrice, item.currency)}`;
+    value.textContent = `Valore ${hasMarketPrice ? numberFormat(item.quantity * marketPrice, item.currency) : 'non disponibile'} · costo medio ${numberFormat(item.averagePrice, item.currency)}`;
     const pnl = document.createElement('span');
-    const unrealized = item.quantity * (marketPrice - item.averagePrice);
-    pnl.className = `holding-pnl ${unrealized >= 0 ? 'positive' : 'negative'}`;
+    const unrealized = hasMarketPrice ? item.quantity * (marketPrice - item.averagePrice) : null;
+    pnl.className = `holding-pnl ${hasMarketPrice ? (unrealized >= 0 ? 'positive' : 'negative') : 'unavailable'}`;
     const updatedAt = item.currentPriceUpdatedAt ? new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' }).format(new Date(item.currentPriceUpdatedAt)) : null;
-    pnl.textContent = `P/L ${unrealized >= 0 ? '+' : ''}${numberFormat(unrealized, item.currency)} · ${item.currentPriceSource || 'prezzo di carico'}${updatedAt ? ` · ${updatedAt}` : ''}`;
+    pnl.textContent = hasMarketPrice ? `P/L ${unrealized >= 0 ? '+' : ''}${numberFormat(unrealized, item.currency)} · ${item.currentPriceSource || 'fonte dati'}${updatedAt ? ` · ${updatedAt}` : ''}` : 'P/L non calcolabile · quotazione live assente';
     const labels = document.createElement('span');
     labels.className = 'holding-labels';
     labels.append(name, symbol);
@@ -473,23 +476,24 @@ function renderPortfolioBreakdown() {
   const currency = currentSimulation.currency;
   const positions = currentSimulation.holdings.map((item, index) => {
     const averagePrice = Number(item.averagePrice) || 0;
-    const currentPrice = Number(item.currentPrice) > 0 ? Number(item.currentPrice) : averagePrice;
+    const hasMarketPrice = Number(item.currentPrice) > 0;
+    const currentPrice = hasMarketPrice ? Number(item.currentPrice) : null;
     const quantity = Number(item.quantity) || 0;
     const invested = quantity * averagePrice;
-    const marketValue = quantity * currentPrice;
-    const pnl = marketValue - invested;
-    const changePercent = invested > 0 ? pnl / invested * 100 : 0;
-    return { item, index, averagePrice, currentPrice, quantity, invested, marketValue, pnl, changePercent };
+    const marketValue = hasMarketPrice ? quantity * currentPrice : null;
+    const pnl = hasMarketPrice ? marketValue - invested : null;
+    const changePercent = hasMarketPrice && invested > 0 ? pnl / invested * 100 : null;
+    return { item, index, averagePrice, currentPrice, hasMarketPrice, quantity, invested, marketValue, pnl, changePercent };
   });
   const cash = Math.max(0, Number(currentSimulation.cash) || 0);
-  const positionsValue = positions.reduce((sum, position) => sum + position.marketValue, 0);
+  const positionsValue = positions.reduce((sum, position) => sum + (position.hasMarketPrice ? position.marketValue : 0), 0);
   const total = cash + positionsValue;
   $('#portfolio-management-total').textContent = numberFormat(total, currency);
   $('#allocation-total').textContent = numberFormat(total, currency);
 
   const colors = ['#b9e889', '#6dd3b2', '#8ba7ff', '#d2a7f4', '#f0b879', '#ed8b88', '#74c8e8', '#d7df79', '#9d9be8', '#e7a3c4'];
   const segments = [];
-  const allocations = [{ name: 'Liquidità', value: cash, color: '#607064' }, ...positions.map(position => ({ name: position.item.name, value: position.marketValue, color: colors[position.index % colors.length] }))].filter(item => item.value > 0);
+  const allocations = [{ name: 'Liquidità', value: cash, color: '#607064' }, ...positions.filter(position => position.hasMarketPrice).map(position => ({ name: position.item.name, value: position.marketValue, color: colors[position.index % colors.length] }))].filter(item => item.value > 0);
   let cursor = 0;
   for (const allocation of allocations) {
     const share = total > 0 ? allocation.value / total * 100 : 0;
@@ -538,23 +542,23 @@ function renderPortfolioBreakdown() {
     const currentPriceCell = document.createElement('td');
     currentPriceCell.className = 'portfolio-current-price';
     const currentPriceLabel = document.createElement('strong');
-    currentPriceLabel.textContent = numberFormat(currentPrice, item.currency, 4);
+    currentPriceLabel.textContent = position.hasMarketPrice ? numberFormat(currentPrice, item.currency, 4) : '—';
     const quoteSource = document.createElement('small');
     const updatedAt = item.currentPriceUpdatedAt ? new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' }).format(new Date(item.currentPriceUpdatedAt)) : null;
-    quoteSource.textContent = `${item.currentPriceSource || 'prezzo di carico'}${updatedAt ? ` · ${updatedAt}` : ''}`;
+    quoteSource.textContent = position.hasMarketPrice ? `${item.currentPriceSource || 'fonte dati'}${updatedAt ? ` · ${updatedAt}` : ''}` : 'Quotazione live assente';
     currentPriceCell.append(currentPriceLabel, quoteSource);
     row.append(currentPriceCell);
-    for (const value of [numberFormat(invested, currency), numberFormat(marketValue, currency)]) {
+    for (const value of [numberFormat(invested, currency), position.hasMarketPrice ? numberFormat(marketValue, currency) : '—']) {
       const cell = document.createElement('td');
       cell.textContent = value;
       row.append(cell);
     }
     const change = document.createElement('td');
-    change.className = `portfolio-change ${pnl >= 0 ? 'positive' : 'negative'}`;
+    change.className = `portfolio-change ${position.hasMarketPrice ? (pnl >= 0 ? 'positive' : 'negative') : 'unavailable'}`;
     const changeAmount = document.createElement('strong');
-    changeAmount.textContent = `${pnl >= 0 ? '+' : ''}${numberFormat(pnl, currency)}`;
+    changeAmount.textContent = position.hasMarketPrice ? `${pnl >= 0 ? '+' : ''}${numberFormat(pnl, currency)}` : '—';
     const changeRatio = document.createElement('small');
-    changeRatio.textContent = `${changePercent >= 0 ? '+' : ''}${changePercent.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+    changeRatio.textContent = position.hasMarketPrice ? `${changePercent >= 0 ? '+' : ''}${changePercent.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%` : 'non calcolabile';
     change.append(changeAmount, changeRatio);
     row.append(change);
     return row;
