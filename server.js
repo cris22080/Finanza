@@ -217,30 +217,19 @@ function normalizeProviderSymbol(item) {
     country: cleanString(item.country || '', 60),
   };
 }
-function simulatedQuote(symbol, currency) {
-  const ticker = normalizeSymbol(symbol).replace(/[^A-Z0-9]/g, '');
-  const knownPrices = { AAPL: 220, MSFT: 420, NVDA: 140, AMZN: 210, GOOGL: 175, META: 600, TSLA: 330, JPM: 240, ENEL: 7.5, ENI: 14, ISP: 5.2, UCG: 45, STLAM: 9, STM: 22, VWCE: 140, SWDA: 105, CSSPX: 600, VUSA: 115, SPX: 6000, NDX: 22000, DJI: 43000, RUT: 2200, OEX: 2900, VIX: 20, DAX: 23000, SX5E: 5400, PX1: 7800, UKX: 8300, NI225: 38000, HSI: 20000, XJO: 8000, IBC: 14000, SMI: 12000, SPY: 600, QQQ: 520, IWM: 220, DIA: 430, AGG: 100, BND: 73, GLD: 280, SLV: 30, BTCUSD: 95000, ETHUSD: 2600, SOLUSD: 180, UKOIL: 75, USOIL: 72, GOLD: 3300, SILVER: 33, EURUSD: 1.08, GBPUSD: 1.27, USDJPY: 150, USDCHF: 0.88, EURGBP: 0.84 };
-  let hash = 0;
-  for (const char of ticker) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  const base = knownPrices[ticker] || 40 + (hash % 260);
-  const day = Math.floor(Date.now() / 86400000);
-  const variation = 1 + Math.sin(day * 0.17 + hash) * 0.012;
-  return { symbol, price: Number((base * variation).toFixed(4)), currency, timestamp: new Date().toISOString(), source: 'Prezzo simulato' };
-}
-const simulatedCurrencyToEur = { EUR: 1, USD: 0.92, GBP: 1.17, CHF: 1.05, JPY: 0.0061, HKD: 0.118, AUD: 0.6, CNY: 0.128 };
 async function getCurrencyRate(fromCurrency, toCurrency) {
   if (fromCurrency === toCurrency) return { rate: 1, source: null };
-  try {
-    const fx = await marketProviders.getFxRate(fromCurrency, toCurrency);
-    if (fx?.rate > 0) return { rate: fx.rate, source: `cambio ${fx.source}` };
-  } catch { /* Il cambio simulato mantiene disponibile il conto virtuale. */ }
-  const rate = simulatedCurrencyToEur[fromCurrency] / simulatedCurrencyToEur[toCurrency];
-  if (!Number.isFinite(rate) || rate <= 0) throw new Error('Cambio valuta non disponibile.');
-  return { rate, source: 'cambio simulato' };
+  const fx = await marketProviders.getFxRate(fromCurrency, toCurrency);
+  if (!Number.isFinite(Number(fx?.rate)) || Number(fx.rate) <= 0) {
+    throw new Error(`Cambio ${fromCurrency}/${toCurrency} non disponibile da un provider.`);
+  }
+  return { rate: Number(fx.rate), source: `cambio ${fx.source}` };
 }
 async function getMarketQuote(symbol, exchange, currency, targetCurrency = currency) {
-  let quote = await marketProviders.getQuote(symbol, exchange, currency);
-  quote ||= simulatedQuote(symbol, currency);
+  const quote = await marketProviders.getQuote(symbol, exchange, currency);
+  if (!quote || !Number.isFinite(Number(quote.price)) || Number(quote.price) <= 0) {
+    throw new Error(`Quotazione reale non disponibile per ${symbol}.`);
+  }
   if (currency === targetCurrency) return quote;
   const fx = await getCurrencyRate(currency, targetCurrency);
   return { ...quote, nativePrice: quote.price, nativeCurrency: currency, price: Number((quote.price * fx.rate).toFixed(4)), currency: targetCurrency, source: `${quote.source} · ${fx.source}` };
@@ -251,20 +240,28 @@ async function refreshSimulationQuotes(simulation) {
   if (!simulation.holdings?.length) return false;
   let changed = false;
   for (const holding of simulation.holdings) {
-    const [exchangeFromSymbol, tickerFromSymbol] = String(holding.symbol || '').split(':');
-    const known = starterMarkets.find(item => item[2].toUpperCase() === String(holding.providerSymbol || tickerFromSymbol || holding.symbol).toUpperCase());
-    const providerSymbol = holding.providerSymbol || tickerFromSymbol || holding.symbol;
-    const exchange = holding.exchange || (tickerFromSymbol ? exchangeFromSymbol : known?.[3]) || '';
-    const nativeCurrency = holding.nativeCurrency || known?.[5] || holding.currency || simulation.currency;
-    const quote = await getMarketQuote(providerSymbol, exchange, nativeCurrency, simulation.currency);
-    if (!Number.isFinite(quote.price) || quote.price <= 0) continue;
-    holding.providerSymbol = providerSymbol;
-    holding.exchange = exchange;
-    holding.nativeCurrency = nativeCurrency;
-    holding.currentPrice = quote.price;
-    holding.currentPriceSource = quote.source;
-    holding.currentPriceUpdatedAt = quote.timestamp;
-    changed = true;
+    try {
+      const [exchangeFromSymbol, tickerFromSymbol] = String(holding.symbol || '').split(':');
+      const known = starterMarkets.find(item => item[2].toUpperCase() === String(holding.providerSymbol || tickerFromSymbol || holding.symbol).toUpperCase());
+      const providerSymbol = holding.providerSymbol || tickerFromSymbol || holding.symbol;
+      const exchange = holding.exchange || (tickerFromSymbol ? exchangeFromSymbol : known?.[3]) || '';
+      const nativeCurrency = holding.nativeCurrency || known?.[5] || holding.currency || simulation.currency;
+      const quote = await getMarketQuote(providerSymbol, exchange, nativeCurrency, simulation.currency);
+      holding.providerSymbol = providerSymbol;
+      holding.exchange = exchange;
+      holding.nativeCurrency = nativeCurrency;
+      holding.currentPrice = quote.price;
+      holding.currentPriceSource = quote.source;
+      holding.currentPriceUpdatedAt = quote.timestamp;
+      changed = true;
+    } catch {
+      if (holding.currentPrice !== null || holding.currentPriceSource !== 'Quotazione non disponibile' || holding.currentPriceUpdatedAt) {
+        holding.currentPrice = null;
+        holding.currentPriceSource = 'Quotazione non disponibile';
+        holding.currentPriceUpdatedAt = null;
+        changed = true;
+      }
+    }
   }
   return changed;
 }
