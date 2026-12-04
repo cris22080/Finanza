@@ -1,0 +1,50 @@
+name: Lume AI Agent
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Analizza e mostra le proposte senza eseguire ordini'
+        type: boolean
+        required: true
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lume-ai-agent
+  cancel-in-progress: false
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Scarica il repository
+        uses: actions/checkout@v4
+
+      - name: Configura Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Installa dipendenze
+        run: npm ci
+
+      - name: Analizza il paniere e valuta il portafoglio
+        run: node agent/run.mjs
+        env:
+          LUME_WORKER_URL: ${{ vars.LUME_WORKER_URL }}
+          LUME_AGENT_USERNAME: ${{ vars.LUME_AGENT_USERNAME }}
+          LUME_AGENT_SECRET: ${{ secrets.LUME_AGENT_SECRET }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
+
+# Dopo aver verificato il dry-run, per pianificare l'analisi ogni 8 ore aggiungi
+# questa sezione sotto il `workflow_dispatch` già presente all'inizio del file:
+#   schedule:
+#     - cron: '0 */8 * * *'
+# I run pianificati eseguono gli ordini simulati; le ore cron sono in UTC.

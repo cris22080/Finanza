@@ -5,8 +5,8 @@ Il Worker espone un accesso dedicato per un job server-to-server. L'endpoint usa
 ## Configurazione
 
 1. Nel Worker Cloudflare `finanza`, aggiungi il Worker Secret `AGENT_SECRET` con una stringa casuale lunga. Puoi usare la dashboard oppure `npx wrangler secret put AGENT_SECRET`.
-2. Nel repository GitHub, in **Settings → Secrets and variables → Actions**, aggiungi `LUME_AGENT_SECRET` con lo stesso valore.
-3. Aggiungi la variabile Actions `LUME_WORKER_URL` con l'indirizzo pubblico del Worker, senza slash finale, e `LUME_AGENT_USERNAME` con il nome dell'account che possiede il portafoglio.
+2. Nel repository GitHub, in **Settings → Secrets and variables → Actions → New repository secret**, aggiungi `LUME_AGENT_SECRET` con lo stesso valore e `GEMINI_API_KEY` con la chiave creata in Google AI Studio.
+3. In **Variables → New repository variable**, aggiungi `LUME_WORKER_URL` con l'indirizzo pubblico del Worker, senza slash finale, e `LUME_AGENT_USERNAME` con il nome dell'account che possiede il portafoglio.
 4. Distribuisci il Worker applicando la nuova migrazione D1. Se il comando Deploy di Cloudflare è solo `npx wrangler deploy`, impostalo su `npx wrangler d1 migrations apply finanza-db --remote && npx wrangler deploy`. Da terminale, esegui prima `npx wrangler d1 migrations apply finanza-db --remote` e poi `npx wrangler deploy`.
 
 Non inserire il secret in un file, nel codice del workflow o nei log. GitHub Actions deve passarlo nell'header `X-Agent-Secret`.
@@ -59,4 +59,8 @@ Il Worker limita a 10 gli ordini per ciclo e l'esposizione su ciascun ticker al 
 
 ## Limite attuale dei dati
 
-Il catalogo contiene 811 strumenti, ma la watchlist tecnica interna del Worker calcola ancora gli indicatori solo per otto simboli. L'endpoint espone tutti i simboli affinché il workflow possa analizzarli; non scarica da solo 811 serie storiche. La GitHub Action deve quindi includere il proprio passaggio di raccolta Yahoo, calcolo degli indicatori e chiamata a Gemini prima di inviare le decisioni. Per ora il collegamento lato sito è pronto, ma non è stato aggiunto un workflow che esegua ordini senza aver configurato quel passaggio.
+Il workflow incluso in `.github/workflows/ai-agent.yml` si avvia manualmente. Al primo avvio `dry_run` è attivo: scarica lo storico Yahoo dell'intero catalogo, calcola gli indicatori e chiede a Gemini una proposta, ma non invia ordini. Dopo aver controllato il risultato in **Actions → Lume AI Agent**, puoi avviare un run manuale con `dry_run` disattivato per eseguire gli ordini simulati.
+
+La pianificazione automatica ogni otto ore è disattivata nel file. Per abilitarla dopo le verifiche, aggiungi il blocco `schedule` commentato in fondo al workflow sotto `workflow_dispatch`: i run pianificati invieranno gli ordini simulati. Il primo run manuale resta in modalità prova per impostazione predefinita.
+
+Il job analizza ogni simbolo e include anche quelli senza dati nella richiesta, ma si ferma senza inviare decisioni se Yahoo restituisce dati validi per meno dell'80% del paniere. Yahoo resta un'interfaccia comunitaria non ufficiale e può applicare limiti; i tentativi hanno pause e retry e i simboli senza storico vengono segnalati invece di essere ignorati.
