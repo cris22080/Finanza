@@ -1,6 +1,7 @@
 import { starterMarkets } from './market-catalog.mjs';
 import { marketUniverse, yahooUniverseSymbols, yahooSymbolAliases } from './market-universe.mjs';
 import YahooFinance from 'yahoo-finance2';
+import { authorizeAgentRequest, buildAgentContext, runExternalAgent } from './agent-gateway.mjs';
 
 const yahooFinance = new YahooFinance();
 const yahooSymbolByApp = new Map([...yahooSymbolAliases].map(([yahoo,app])=>[app.toUpperCase(),yahoo]));
@@ -118,6 +119,14 @@ async function route(request,url,env){
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{Allow:'GET, POST, PATCH, DELETE, OPTIONS'}});
   if(url.pathname==='/api/health'&&request.method==='GET'){const status=providerStatus(env);return json({status:'ok',service:'lume-cloudflare',time:new Date().toISOString(),authentication:'enabled',databaseConfigured:Boolean(env.DB),databaseMessage:env.DB?null:'D1 non associato: configura il binding DB in Cloudflare.',marketSearch:status.some(p=>p.configured),marketCatalogProviders:[{id:'local-universe',name:'Paniere multi-asset',count:marketUniverse.length}],fallbackProviders:status.filter(p=>p.role?.startsWith('fallback')).map(p=>({id:p.id,configured:p.configured})),autoQuotes:true,providers:status});}
   if(!['GET','POST','PATCH','DELETE'].includes(request.method))throw new ApiError(405,'Metodo non consentito.');
+  if(url.pathname==='/api/agent/context'||url.pathname==='/api/agent/execute'){
+    requireDb(env);
+    const user=await authorizeAgentRequest(request,env,ApiError);
+    const deps={marketUniverse,collect,getPortfolio,marketQuote,executePortfolioTrade,saveSnapshot};
+    if(url.pathname==='/api/agent/context'&&request.method==='GET')return json(await buildAgentContext(env,user,deps));
+    if(url.pathname==='/api/agent/execute'&&request.method==='POST')return runExternalAgent(request,env,user,deps,ApiError);
+    throw new ApiError(405,'Metodo non consentito.');
+  }
   checkOrigin(request);
   if(url.pathname==='/api/auth/register'&&request.method==='POST')return register(request,env);
   if(url.pathname==='/api/auth/login'&&request.method==='POST')return login(request,env);

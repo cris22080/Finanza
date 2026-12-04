@@ -64,7 +64,7 @@ Il Worker Cloudflare usa D1 per la persistenza; le chiamate ai provider di backu
 
 La watchlist di indicatori include AAPL, MSFT e NVDA (azioni), IEF, TLT e SHY (proxy Treasury), LQD e HYG (proxy corporate). Portafoglio, posizioni, ordini e snapshot sono separati per account e persistono nel database D1; il saldo iniziale è 100.000 €. Gli snapshot vengono raccolti ogni 15 minuti e tramite le API. Gli ordini simulati applicano una commissione predefinita dello 0,1%, modificabile con `SIMULATION_FEE_RATE`.
 
-Gli endpoint richiedono un account autenticato:
+Gli endpoint dell'app richiedono una sessione. Le rotte dedicate a GitHub Actions usano invece `AGENT_SECRET` e l'account Lume indicato nel workflow:
 
 | Metodo e percorso | Funzione |
 | --- | --- |
@@ -75,5 +75,9 @@ Gli endpoint richiedono un account autenticato:
 | `GET /api/portfolio/snapshots` | Snapshot storici; `?limit=20` (massimo 100). |
 | `GET /api/agent/decisions` | Contesto corrente e decisioni JSON validate del modulo segnaposto. |
 | `POST /api/agent/cycle` | Raccoglie un nuovo snapshot, genera decisioni, esegue BUY/SELL simulati e registra il ciclo. |
+| `GET /api/agent/context` | Endpoint server-to-server per GitHub Actions: catalogo, prezzi raccolti e portafoglio dell'account selezionato. Richiede `AGENT_SECRET`. |
+| `POST /api/agent/execute` | Convalida ed esegue decisioni dell'agente esterno con prezzi recuperati dal Worker; protetto da `AGENT_SECRET` e `run_id` idempotente. |
 
 Gli ordini accettano `asset_class` solo tra `STOCK`, `GOV_BOND` e `CORP_BOND` internamente; la classe è determinata dal ticker per gli ordini manuali. Le decisioni dell’agente contengono regime, azione, convinzione e motivazione. Il modulo deterministico non chiama modelli AI e il ciclo limita gli acquisti simulati a un piccolo importo per ticker.
+
+Per collegare un agente esterno, applicare le migrazioni D1 e seguire [la guida GitHub Actions](docs/github-actions-agent.md). Le posizioni aperte, soprattutto quelle in perdita, vengono incluse e ordinate in testa al contesto; una vendita in perdita o un acquisto aggiuntivo sulla stessa posizione richiede un override esplicito e motivato. Questo aiuta a sottoporre le scelte a controllo, ma non può garantire l'assenza di perdite.
