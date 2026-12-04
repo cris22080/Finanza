@@ -157,11 +157,28 @@ async function fetchRssNews() {
 }
 
 function validateAgentResponse(response, context, metrics) {
-  if (!['RISK_ON', 'RISK_OFF', 'NEUTRAL'].includes(response?.market_regime) || !Array.isArray(response.decisions)) {
+  if (!['RISK_ON', 'RISK_OFF', 'NEUTRAL'].includes(response?.market_regime) || !Array.isArray(response.decisions) || !Array.isArray(response.purchase_candidates)) {
     throw new Error('Gemini ha restituito un JSON con schema non valido.');
   }
   const universeByTicker = new Map(context.universe.map(asset => [asset.symbol.toUpperCase(), asset]));
   const available = new Set(metrics.filter(asset => asset.status === 'OK').map(asset => asset.ticker.toUpperCase()));
+  const eligibleCandidates = context.universe.filter(asset => asset.tradable && available.has(asset.symbol.toUpperCase()));
+  const expectedCandidates = Math.min(5, eligibleCandidates.length);
+  if (response.purchase_candidates.length !== expectedCandidates) {
+    throw new Error(`Gemini deve restituire ${expectedCandidates} candidati d'acquisto valutati.`);
+  }
+  const candidateTickers = new Set();
+  for (const candidate of response.purchase_candidates) {
+    const ticker = String(candidate?.ticker || '').toUpperCase();
+    const asset = universeByTicker.get(ticker);
+    if (!asset || !asset.tradable || !available.has(ticker) || candidateTickers.has(ticker)
+      || !['BUY_CANDIDATE', 'WATCH'].includes(candidate?.stance)
+      || typeof candidate?.conviction !== 'number' || candidate.conviction < 0 || candidate.conviction > 1
+      || typeof candidate?.reasoning !== 'string' || !candidate.reasoning.trim()) {
+      throw new Error(`Candidato d'acquisto Gemini non valido per ${ticker || 'ticker vuoto'}.`);
+    }
+    candidateTickers.add(ticker);
+  }
   const seen = new Set();
   for (const decision of response.decisions) {
     const ticker = String(decision?.ticker || '').toUpperCase();
@@ -205,7 +222,7 @@ async function main() {
     ? [asset.ticker, asset.priority, asset.asset_class || asset.type, asset.country || '', `P:${asset.price}`, `1d:${asset.change_1d_pct ?? 'NA'}%`, `7d:${asset.change_7d_pct ?? 'NA'}%`, `30d:${asset.change_30d_pct ?? 'NA'}%`, `RSI:${asset.rsi_14 ?? 'NA'}`, `SMA20:${asset.sma_20 ?? 'NA'}`, `SMA50:${asset.sma_50 ?? 'NA'}`, asset.regime].join('|')
     : `${asset.ticker}|${asset.priority}|${asset.type || ''}|NO_DATA`).join('\n');
 
-  const systemPrompt = `Sei un analista per un portafoglio di simulazione, non un consulente finanziario. Devi esaminare TUTTE le righe dell'universo, comprese quelle NO_DATA, senza inventare dati. Le posizioni già aperte sono la priorità: esamina ciascuna prima di proporre operazioni, usando prezzo medio, prezzo attuale, P/L percentuale, indicatori e notizie. Non vendere automaticamente una posizione solo perché è in perdita: valuta se la tesi è cambiata e il rischio di ulteriore ribasso; se consigli una vendita in perdita imposta risk_override=true e spiega il motivo specifico in risk_override_reason (almeno 40 caratteri). Non aumentare una posizione in perdita senza lo stesso override motivato. Non proporre operazioni su asset NO_DATA, non negoziabili o non presenti nell'universo. Al massimo 10 BUY/SELL; non superare l'esposizione massima per ticker indicata nel contesto. Restituisci SOLO JSON: {"market_regime":"RISK_ON|RISK_OFF|NEUTRAL","decisions":[{"ticker":"...","asset_class":"STOCK|GOV_BOND|CORP_BOND","action":"BUY|SELL|HOLD","conviction":0.0,"reasoning":"...","risk_override":false,"risk_override_reason":"..."}]}. Includi una decisione HOLD o operativa per OGNI posizione aperta; puoi aggiungere solo le opportunità operative più convincenti tra gli altri strumenti. Per HOLD puoi omettere asset_class.`;
+  const systemPrompt = `Sei un analista per un portafoglio di simulazione, non un consulente finanziario. Devi esaminare TUTTE le righe dell'universo, comprese quelle NO_DATA, senza inventare dati. Le posizioni già aperte sono la priorità: esamina ciascuna prima di proporre operazioni, usando prezzo medio, prezzo attuale, P/L percentuale, indicatori e notizie. Non vendere automaticamente una posizione solo perché è in perdita: valuta se la tesi è cambiata e il rischio di ulteriore ribasso; se consigli una vendita in perdita imposta risk_override=true e spiega il motivo specifico in risk_override_reason (almeno 40 caratteri). Non aumentare una posizione in perdita senza lo stesso override motivato. Non proporre operazioni su asset NO_DATA, non negoziabili o non presenti nell'universo. Al massimo 10 BUY/SELL; non superare l'esposizione massima per ticker indicata nel contesto. Restituisci SOLO JSON con questa struttura: {"market_regime":"RISK_ON|RISK_OFF|NEUTRAL","purchase_candidates":[{"ticker":"...","stance":"BUY_CANDIDATE|WATCH","conviction":0.0,"reasoning":"..."}],"decisions":[{"ticker":"...","asset_class":"STOCK|GOV_BOND|CORP_BOND","action":"BUY|SELL|HOLD","conviction":0.0,"reasoning":"...","risk_override":false,"risk_override_reason":"..."}]}. Esamina tutte le opportunità acquistabili e inserisci in purchase_candidates i 5 candidati più interessanti (o tutti se sono meno di 5), ordinati dal più promettente, usando solo asset tradable con dati OK. stance BUY_CANDIDATE significa che il titolo merita valutazione per un possibile acquisto; WATCH significa che è stato esaminato ma non è ancora abbastanza convincente. Spiega per ciascuno i fattori favorevoli e i rischi. Questa lista è solo un'analisi e NON è un ordine: solo decisions contiene eventuali operazioni da eseguire. Includi in decisions una decisione HOLD o operativa per OGNI posizione aperta; puoi aggiungere solo le opportunità operative più convincenti tra gli altri strumenti, anche nessuna se non c'è un segnale abbastanza forte. Per HOLD puoi omettere asset_class.`;
   const userPrompt = `PORTAFOGLIO E POSIZIONI DA ESAMINARE PER PRIME:\n${JSON.stringify({ portfolio: context.portfolio, openPositions: context.openPositions, guidance: context.agentGuidance })}\n\nNEWS MACRO E DI MERCATO:\n${JSON.stringify(uniqueNews)}\n\nANALISI TECNICA COMPLETA DEL CATALOGO (${metrics.length} strumenti; ${successful} con dati, ${unavailable} senza dati):\n${marketSheet}`;
 
   console.log('Gemini: richiesta di analisi del paniere completo.');
@@ -224,6 +241,8 @@ async function main() {
   const orders = agentResponse.decisions.filter(decision => decision.action !== 'HOLD');
   console.log(`Proposte: ${orders.length} ordini; posizioni aperte valutate: ${context.openPositions.length}.`);
   for (const order of orders) console.log(`${order.action} ${order.ticker} · convinzione ${order.conviction.toFixed(2)} · ${order.reasoning}`);
+  console.log(`Candidati d'acquisto valutati (solo analisi, non ordini): ${agentResponse.purchase_candidates.length}.`);
+  for (const candidate of agentResponse.purchase_candidates) console.log(`${candidate.stance} ${candidate.ticker} · convinzione ${candidate.conviction.toFixed(2)} · ${candidate.reasoning}`);
 
   if (dryRun) {
     console.log('DRY RUN: nessun ordine è stato inviato. Disattiva dry_run nel workflow solo dopo aver controllato le proposte.');
