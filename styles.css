@@ -57,6 +57,7 @@ body{font-size:16px;line-height:1.5}
 .portfolio-chart.has-holdings .holding-labels{flex:0 1 36%;min-width:0}
 .portfolio-chart.has-holdings .holding-values{flex:1 1 64%;min-width:0}
 .portfolio-chart.has-holdings .holding-values span{overflow-wrap:anywhere}
+.holding-sell-button{justify-self:end;width:max-content;min-height:24px;padding:4px 9px;font-size:9px}
 @media(max-width:760px){.portfolio-chart.has-holdings .holdings-list{max-height:148px}}
 
 .portfolio-management{margin-bottom:18px;padding:21px}

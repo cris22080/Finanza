@@ -96,8 +96,10 @@ let sortAscending = true;
 let authMode = 'login';
 let simulationDialogMode = 'create';
 let tradeSide = 'buy';
+let tradeInstrument = null;
 let tradeQuoteIsLive = false;
 let quoteRequestId = 0;
+let tradeQuoteRequestId = 0;
 let toastTimer;
 let searchTimer;
 
@@ -470,6 +472,13 @@ function renderSimulation() {
     const values = document.createElement('span');
     values.className = 'holding-values';
     values.append(quantity, price, value, pnl);
+    const sellButton = document.createElement('button');
+    sellButton.type = 'button';
+    sellButton.className = 'trade-button sell holding-sell-button';
+    sellButton.textContent = 'Vendi';
+    sellButton.setAttribute('aria-label', `Vendi ${item.name}`);
+    sellButton.addEventListener('click', () => openTrade('sell', instrumentFromHolding(item), item.quantity));
+    values.append(sellButton);
     row.append(labels, values);
     return row;
   }));
@@ -641,16 +650,31 @@ function showSimulationDialog(mode) {
   $('#simulation-dialog').showModal();
 }
 
-async function openTrade(side) {
-  if (!selectedInstrument || !currentSimulation) return showToast('Accedi e seleziona una simulazione.');
+function instrumentFromHolding(holding) {
+  const displaySymbol = holding.symbol || holding.providerSymbol;
+  const [symbolExchange, symbolTicker] = String(displaySymbol || '').split(':');
+  return {
+    name: holding.name || symbolTicker || displaySymbol,
+    symbol: holding.providerSymbol || symbolTicker || displaySymbol,
+    exchange: holding.exchange || (symbolTicker ? symbolExchange : ''),
+    displaySymbol,
+    currency: holding.nativeCurrency || holding.currency || currentSimulation?.currency,
+  };
+}
+
+async function openTrade(side, instrument = selectedInstrument, suggestedQuantity = '') {
+  if (!instrument || !currentSimulation) return showToast('Accedi e seleziona una simulazione.');
+  const openingInstrument = instrument;
+  tradeInstrument = openingInstrument;
+  const requestId = ++tradeQuoteRequestId;
   tradeSide = side;
   tradeQuoteIsLive = false;
   document.querySelectorAll('.trade-side').forEach(button => button.classList.toggle('active', button.dataset.side === side));
   $('#trade-title').textContent = side === 'buy' ? 'Compra titolo' : 'Vendi titolo';
   $('#trade-submit').innerHTML = `${side === 'buy' ? 'Conferma acquisto' : 'Conferma vendita'} <span>↗</span>`;
-  $('#trade-instrument').textContent = `${selectedInstrument.name} · ${formatInstrumentSymbol(selectedInstrument)}`;
+  $('#trade-instrument').textContent = `${openingInstrument.name} · ${formatInstrumentSymbol(openingInstrument)}`;
   $('#trade-currency-label').textContent = currentSimulation.currency;
-  $('#trade-quantity').value = '';
+  $('#trade-quantity').value = suggestedQuantity ? new Intl.NumberFormat('en-US', { maximumFractionDigits: 6, useGrouping: false }).format(suggestedQuantity) : '';
   $('#trade-price').value = '';
   $('#trade-price').readOnly = true;
   $('#trade-submit').disabled = true;
@@ -659,9 +683,8 @@ async function openTrade(side) {
   $('#trade-dialog').showModal();
   if (autoQuotesEnabled) {
     try {
-      const openingSymbol = selectedInstrument.displaySymbol;
-      const quote = await fetchQuote(selectedInstrument, currentSimulation.currency);
-      if (selectedInstrument.displaySymbol !== openingSymbol) return;
+      const quote = await fetchQuote(openingInstrument, currentSimulation.currency);
+      if (requestId !== tradeQuoteRequestId) return;
       if (!Number.isFinite(Number(quote.price)) || Number(quote.price) <= 0) throw new Error('Quotazione non valida.');
       $('#trade-currency-label').textContent = quote.currency || currentSimulation.currency;
       $('#trade-price').value = quote.price;
@@ -669,6 +692,7 @@ async function openTrade(side) {
       $('#quote-hint').textContent = `Prezzo automatico da ${quote.source || (quoteProviderConfigured ? 'Twelve Data' : 'simulazione')} · il server lo aggiorna al momento dell’ordine.`;
       $('#trade-submit').disabled = false;
     } catch (error) {
+      if (requestId !== tradeQuoteRequestId) return;
       $('#quote-hint').textContent = `${error.message} Riprova tra poco per aggiornare il prezzo automatico.`;
       $('#trade-error').textContent = error.message;
     }
@@ -736,12 +760,12 @@ $('#sell-button').addEventListener('click', () => openTrade('sell'));
 $('#trade-form').addEventListener('submit', async event => {
   event.preventDefault();
   $('#trade-error').textContent = '';
-  if (!currentSimulation || !selectedInstrument) return;
+  if (!currentSimulation || !tradeInstrument) return;
   const payload = {
-    side: tradeSide, symbol: selectedInstrument.displaySymbol, name: selectedInstrument.name,
-    currency: currentSimulation.currency, nativeCurrency: selectedInstrument.currency || currentSimulation.currency,
+    side: tradeSide, symbol: tradeInstrument.displaySymbol, name: tradeInstrument.name,
+    currency: currentSimulation.currency, nativeCurrency: tradeInstrument.currency || currentSimulation.currency,
     quantity: Number($('#trade-quantity').value), price: Number($('#trade-price').value),
-    useLiveQuote: tradeQuoteIsLive, providerSymbol: selectedInstrument.symbol, exchange: selectedInstrument.exchange,
+    useLiveQuote: tradeQuoteIsLive, providerSymbol: tradeInstrument.symbol, exchange: tradeInstrument.exchange,
   };
   $('#trade-submit').disabled = true;
   try {
