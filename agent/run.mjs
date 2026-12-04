@@ -157,28 +157,34 @@ async function fetchRssNews() {
 }
 
 function validateAgentResponse(response, context, metrics) {
-  if (!['RISK_ON', 'RISK_OFF', 'NEUTRAL'].includes(response?.market_regime) || !Array.isArray(response.decisions) || !Array.isArray(response.purchase_candidates)) {
+  if (!['RISK_ON', 'RISK_OFF', 'NEUTRAL'].includes(response?.market_regime) || !Array.isArray(response.decisions)) {
     throw new Error('Gemini ha restituito un JSON con schema non valido.');
   }
   const universeByTicker = new Map(context.universe.map(asset => [asset.symbol.toUpperCase(), asset]));
   const available = new Set(metrics.filter(asset => asset.status === 'OK').map(asset => asset.ticker.toUpperCase()));
-  const eligibleCandidates = context.universe.filter(asset => asset.tradable && available.has(asset.symbol.toUpperCase()));
-  const expectedCandidates = Math.min(5, eligibleCandidates.length);
-  if (response.purchase_candidates.length !== expectedCandidates) {
-    throw new Error(`Gemini deve restituire ${expectedCandidates} candidati d'acquisto valutati.`);
-  }
   const candidateTickers = new Set();
-  for (const candidate of response.purchase_candidates) {
+  response.purchase_candidates = (Array.isArray(response.purchase_candidates) ? response.purchase_candidates : []).slice(0, 5).map(candidate => {
     const ticker = String(candidate?.ticker || '').toUpperCase();
     const asset = universeByTicker.get(ticker);
-    if (!asset || !asset.tradable || !available.has(ticker) || candidateTickers.has(ticker)
-      || !['BUY_CANDIDATE', 'WATCH'].includes(candidate?.stance)
-      || typeof candidate?.conviction !== 'number' || candidate.conviction < 0 || candidate.conviction > 1
-      || typeof candidate?.reasoning !== 'string' || !candidate.reasoning.trim()) {
-      throw new Error(`Candidato d'acquisto Gemini non valido per ${ticker || 'ticker vuoto'}.`);
-    }
-    candidateTickers.add(ticker);
-  }
+    const issues = [];
+    if (!ticker) issues.push('ticker mancante');
+    else if (!asset) issues.push('ticker fuori dall’universo');
+    if (asset && !asset.tradable) issues.push('strumento non negoziabile');
+    if (ticker && !available.has(ticker)) issues.push('dati di mercato non disponibili');
+    if (ticker && candidateTickers.has(ticker)) issues.push('candidato duplicato');
+    if (ticker) candidateTickers.add(ticker);
+    if (!['BUY_CANDIDATE', 'WATCH'].includes(candidate?.stance)) issues.push('classificazione non riconosciuta');
+    if (typeof candidate?.conviction !== 'number' || candidate.conviction < 0 || candidate.conviction > 1) issues.push('convinzione non valida');
+    if (typeof candidate?.reasoning !== 'string' || !candidate.reasoning.trim()) issues.push('motivazione mancante');
+    return {
+      ticker: ticker || '(ticker mancante)',
+      stance: ['BUY_CANDIDATE', 'WATCH'].includes(candidate?.stance) ? candidate.stance : 'WATCH',
+      conviction: typeof candidate?.conviction === 'number' && candidate.conviction >= 0 && candidate.conviction <= 1 ? candidate.conviction : 0,
+      reasoning: typeof candidate?.reasoning === 'string' && candidate.reasoning.trim() ? candidate.reasoning.trim() : 'Gemini non ha fornito una motivazione.',
+      eligible: issues.length === 0,
+      eligibilityNote: issues.length ? issues.join('; ') : 'dati disponibili; candidato analitico, non ordine',
+    };
+  });
   const seen = new Set();
   for (const decision of response.decisions) {
     const ticker = String(decision?.ticker || '').toUpperCase();
@@ -242,7 +248,7 @@ async function main() {
   console.log(`Proposte: ${orders.length} ordini; posizioni aperte valutate: ${context.openPositions.length}.`);
   for (const order of orders) console.log(`${order.action} ${order.ticker} · convinzione ${order.conviction.toFixed(2)} · ${order.reasoning}`);
   console.log(`Candidati d'acquisto valutati (solo analisi, non ordini): ${agentResponse.purchase_candidates.length}.`);
-  for (const candidate of agentResponse.purchase_candidates) console.log(`${candidate.stance} ${candidate.ticker} · convinzione ${candidate.conviction.toFixed(2)} · ${candidate.reasoning}`);
+  for (const candidate of agentResponse.purchase_candidates) console.log(`${candidate.eligible ? 'VALUTABILE' : 'SCARTATO'} · ${candidate.stance} ${candidate.ticker} · convinzione ${candidate.conviction.toFixed(2)} · ${candidate.reasoning} · ${candidate.eligibilityNote}`);
 
   if (dryRun) {
     console.log('DRY RUN: nessun ordine è stato inviato. Disattiva dry_run nel workflow solo dopo aver controllato le proposte.');
